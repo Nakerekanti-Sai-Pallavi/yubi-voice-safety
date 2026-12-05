@@ -1,0 +1,103 @@
+{
+    "metadata": {
+        "benchmark_name": "Yubi Voice Safety",
+        "generated_at": "2026-12-05T12:27:41.361015+00:00",
+        "python_version": "3.11.18",
+        "platform": "macOS-14.6-arm64-arm-64bit",
+        "processor": "arm",
+        "cpu_count": 8,
+        "seed": 42
+    },
+    "results": [
+        {
+            "benchmark": {
+                "requested_calls": 1000,
+                "audited_calls": 1000,
+                "failed_calls": 0,
+                "warmup_calls": 100
+            },
+            "audit_statistics": {
+                "compliant": 774,
+                "violations_found": 125,
+                "needs_review": 101
+            },
+            "performance": {
+                "duration_seconds": 0.058227,
+                "throughput_calls_per_second": 17174.14,
+                "average_latency_ms": 0.0535,
+                "p50_latency_ms": 0.0522,
+                "p95_latency_ms": 0.0613,
+                "p99_latency_ms": 0.0708,
+                "min_latency_ms": 0.0474,
+                "max_latency_ms": 0.2226
+            },
+            "memory": {
+                "current_traced_memory_mb": 0.1411,
+                "peak_traced_memory_mb": 0.1445,
+                "measurement": "Python tracemalloc",
+                "dataset_memory_included": false
+            },
+            "error_rate_percent": 0.0
+        },
+        {
+            "benchmark": {
+                "requested_calls": 10000,
+                "audited_calls": 10000,
+                "failed_calls": 0,
+                "warmup_calls": 100
+            },
+            "audit_statistics": {
+                "compliant": 7684,
+                "violations_found": 1306,
+                "needs_review": 1010
+            },
+            "performance": {
+                "duration_seconds": 0.596699,
+                "throughput_calls_per_second": 16758.86,
+                "average_latency_ms": 0.0536,
+                "p50_latency_ms": 0.0528,
+                "p95_latency_ms": 0.0606,
+                "p99_latency_ms": 0.0635,
+                "min_latency_ms": 0.0454,
+                "max_latency_ms": 0.1277
+            },
+            "memory": {
+                "current_traced_memory_mb": 0.8883,
+                "peak_traced_memory_mb": 0.8917,
+                "measurement": "Python tracemalloc",
+                "dataset_memory_included": false
+            },
+            "error_rate_percent": 0.0
+        },
+        {
+            "benchmark": {
+                "requested_calls": 100000,
+                "audited_calls": 100000,
+                "failed_calls": 0,
+                "warmup_calls": 100
+            },
+            "audit_statistics": {
+                "compliant": 76711,
+                "violations_found": 13342,
+                "needs_review": 9947
+            },
+            "performance": {
+                "duration_seconds": 6.052508,
+                "throughput_calls_per_second": 16522.08,
+                "average_latency_ms": 0.0541,
+                "p50_latency_ms": 0.0533,
+                "p95_latency_ms": 0.0609,
+                "p99_latency_ms": 0.0635,
+                "min_latency_ms": 0.0454,
+                "max_latency_ms": 0.3995
+            },
+            "memory": {
+                "current_traced_memory_mb": 4.0897,
+                "peak_traced_memory_mb": 4.0939,
+                "measurement": "Python tracemalloc",
+                "dataset_memory_included": false
+            },
+            "error_rate_percent": 0.0
+        }
+    ]
+}
