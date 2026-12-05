@@ -13,7 +13,8 @@ def test_generate_single_call():
     call = generator.generate_call(1)
 
     assert call["call_id"] == "SYNTH-00000001"
-    assert len(call["turns"]) == 2
+    assert len(call["turns"]) == 3
+    assert len(call["verification_events"]) == 1
 
 
 def test_generate_multiple_calls():
@@ -50,7 +51,7 @@ def test_compliant_category():
         category="compliant",
     )
 
-    assert call["customer_verified"] is True
+    assert call["verification_events"][0]["status"] == "verified"
 
 
 def test_violation_category():
@@ -61,7 +62,10 @@ def test_violation_category():
         category="violation",
     )
 
-    assert call["customer_verified"] in (True, False)
+    assert call["verification_events"][0]["status"] in (
+        "verified",
+        "failed",
+    )
 
 
 def test_review_category():

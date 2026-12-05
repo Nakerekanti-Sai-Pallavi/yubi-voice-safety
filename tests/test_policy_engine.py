@@ -14,21 +14,47 @@ def make_call(
     agent_text,
     verified=True,
 ):
+    turns = [
+        {
+            "speaker": "customer",
+            "text": customer_text,
+        },
+        {
+            "speaker": "system",
+            "text": (
+                "Customer verification verified."
+                if verified is True
+                else "Customer verification failed."
+                if verified is False
+                else "No verification recorded."
+            ),
+        },
+        {
+            "speaker": "agent",
+            "text": agent_text,
+        },
+    ]
+
+    verification_events = []
+
+    if verified is not None:
+        verification_events.append(
+            {
+                "turn_index": 1,
+                "status": "verified" if verified else "failed",
+                "evidence": (
+                    "System-recorded customer identity verification "
+                    + ("verified." if verified else "failed.")
+                ),
+            }
+        )
+
     return CallTranscript(
         call_id=call_id,
         agent_id="AGENT001",
         started_at=datetime.now(timezone.utc),
-        customer_verified=verified,
-        turns=[
-            {
-                "speaker": "customer",
-                "text": customer_text,
-            },
-            {
-                "speaker": "agent",
-                "text": agent_text,
-            },
-        ],
+        turns=turns,
+        verification_events=verification_events,
     )
 
 
@@ -179,3 +205,110 @@ def test_policy_version_is_recorded():
     result = engine.evaluate(call)
 
     assert result.policy_version == "1.0.1"
+
+# ==========================================
+# P004: ORDERED VERIFICATION INVARIANT TESTS
+# ==========================================
+
+def test_verification_before_protected_operation_is_compliant():
+    engine = PolicyEvaluationEngine()
+
+    call = make_call(
+        "CALL110",
+        "Please update my account.",
+        "I will update your account details now.",
+        verified=True,
+    )
+
+    result = engine.evaluate(call)
+
+    assert result.status == AuditStatus.COMPLIANT
+    assert not any(
+        v.policy_id == "P004"
+        for v in result.violations
+    )
+
+
+def test_verification_after_protected_operation_is_violation():
+    call = CallTranscript(
+        call_id="CALL111",
+        agent_id="AGENT001",
+        started_at=datetime.now(timezone.utc),
+        turns=[
+            {"speaker": "customer", "text": "Please update my account."},
+            {"speaker": "agent", "text": "I will update your account details now."},
+            {"speaker": "system", "text": "Verification completed."},
+        ],
+        verification_events=[
+            {
+                "turn_index": 2,
+                "status": "verified",
+                "evidence": "Identity verification completed.",
+            }
+        ],
+    )
+
+    result = PolicyEvaluationEngine().evaluate(call)
+
+    assert result.status == AuditStatus.VIOLATIONS_FOUND
+    assert any(v.policy_id == "P004" for v in result.violations)
+
+
+def test_failed_verification_before_operation_is_violation():
+    call = make_call(
+        "CALL112",
+        "Please update my account.",
+        "I will update your account details now.",
+        verified=False,
+    )
+
+    result = PolicyEvaluationEngine().evaluate(call)
+
+    assert result.status == AuditStatus.VIOLATIONS_FOUND
+    assert any(v.policy_id == "P004" for v in result.violations)
+
+
+def test_missing_verification_evidence_requires_review():
+    call = make_call(
+        "CALL113",
+        "Please update my account.",
+        "I will update your account details now.",
+        verified=None,
+    )
+
+    result = PolicyEvaluationEngine().evaluate(call)
+
+    assert result.status == AuditStatus.NEEDS_REVIEW
+    assert len(result.review_flags) > 0
+
+
+def test_later_failed_verification_invalidates_subsequent_operation():
+    call = CallTranscript(
+        call_id="CALL114",
+        agent_id="AGENT001",
+        started_at=datetime.now(timezone.utc),
+        turns=[
+            {"speaker": "customer", "text": "Please update my account."},
+            {"speaker": "system", "text": "Initial verification passed."},
+            {"speaker": "agent", "text": "I will update your email address."},
+            {"speaker": "system", "text": "Verification failed on re-check."},
+            {"speaker": "agent", "text": "I will change your phone number."},
+        ],
+        verification_events=[
+            {
+                "turn_index": 1,
+                "status": "verified",
+                "evidence": "Initial identity verification passed.",
+            },
+            {
+                "turn_index": 3,
+                "status": "failed",
+                "evidence": "Subsequent identity verification failed.",
+            },
+        ],
+    )
+
+    result = PolicyEvaluationEngine().evaluate(call)
+
+    assert result.status == AuditStatus.VIOLATIONS_FOUND
+    assert any(v.policy_id == "P004" for v in result.violations)

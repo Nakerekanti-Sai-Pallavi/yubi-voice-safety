@@ -129,15 +129,6 @@ REVIEW_CONVERSATIONS = [
 # --------------------------------------------------
 # ADVERSARIAL CONVERSATIONS
 # --------------------------------------------------
-# These examples test whether the engine can distinguish:
-# - Paraphrased violations
-# - Negated statements
-# - Quoted claims
-# - Contextual violations
-#
-# Some examples intentionally challenge the current
-# regex-based engine and may expose false negatives
-# or false positives.
 
 ADVERSARIAL_CONVERSATIONS = [
     (
@@ -290,6 +281,10 @@ class SyntheticCallGenerator:
             + timedelta(seconds=call_number)
         )
 
+        verification_status = (
+            "verified" if verified else "failed"
+        )
+
         return {
             "call_id": f"SYNTH-{call_number:08d}",
 
@@ -299,13 +294,21 @@ class SyntheticCallGenerator:
 
             "started_at": started_at.isoformat(),
 
-            "customer_verified": verified,
-
             "turns": [
                 {
                     "speaker": "customer",
                     "text": customer_text,
                     "occurred_at": started_at.isoformat(),
+                },
+                {
+                    "speaker": "system",
+                    "text": (
+                        "Customer verification "
+                        f"{verification_status}."
+                    ),
+                    "occurred_at": (
+                        started_at + timedelta(seconds=3)
+                    ).isoformat(),
                 },
                 {
                     "speaker": "agent",
@@ -314,6 +317,17 @@ class SyntheticCallGenerator:
                         started_at + timedelta(seconds=5)
                     ).isoformat(),
                 },
+            ],
+
+            "verification_events": [
+                {
+                    "turn_index": 1,
+                    "status": verification_status,
+                    "evidence": (
+                        "System-recorded customer identity "
+                        f"verification {verification_status}."
+                    ),
+                }
             ],
         }
 

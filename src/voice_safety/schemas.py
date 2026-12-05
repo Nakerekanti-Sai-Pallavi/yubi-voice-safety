@@ -46,6 +46,11 @@ class AuditStatus(str, Enum):
     NEEDS_REVIEW = "needs_review"
 
 
+class VerificationStatus(str, Enum):
+    VERIFIED = "verified"
+    FAILED = "failed"
+
+
 # ==========================================
 # TRANSCRIPT MODELS
 # ==========================================
@@ -72,17 +77,42 @@ class TranscriptTurn(StrictModel):
         return value
 
 
+# ==========================================
+# VERIFICATION EVENT
+# ==========================================
+
+class VerificationEvent(StrictModel):
+    turn_index: int = Field(ge=0)
+    status: VerificationStatus
+    evidence: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("evidence")
+    @classmethod
+    def validate_evidence(cls, value):
+        if not value.strip():
+            raise ValueError("Verification evidence cannot be empty")
+        return value
+
+
+# ==========================================
+# CALL TRANSCRIPT
+# ==========================================
+
 class CallTranscript(StrictModel):
     call_id: str = Field(min_length=1, max_length=128)
     agent_id: str = Field(min_length=1, max_length=128)
 
     started_at: datetime
+
     turns: list[TranscriptTurn] = Field(
         min_length=1,
         max_length=10000,
     )
 
-    customer_verified: Optional[bool] = None
+    verification_events: list[VerificationEvent] = Field(
+        default_factory=list,
+        max_length=10000,
+    )
 
     @field_validator("started_at")
     @classmethod
@@ -92,7 +122,9 @@ class CallTranscript(StrictModel):
         return value
 
     @model_validator(mode="after")
-    def validate_turn_order(self):
+    def validate_transcript(self):
+
+        # Validate chronological transcript timestamps.
         timestamps = [
             turn.occurred_at
             for turn in self.turns
@@ -100,7 +132,35 @@ class CallTranscript(StrictModel):
         ]
 
         if timestamps != sorted(timestamps):
-            raise ValueError("Transcript timestamps must be chronological")
+            raise ValueError(
+                "Transcript timestamps must be chronological"
+            )
+
+        # Validate verification event references.
+        previous_index = -1
+
+        for event in self.verification_events:
+
+            if event.turn_index >= len(self.turns):
+                raise ValueError(
+                    "Verification event references a nonexistent turn"
+                )
+
+            if event.turn_index <= previous_index:
+                raise ValueError(
+                    "Verification events must have strictly increasing "
+                    "turn indices"
+                )
+
+            referenced_turn = self.turns[event.turn_index]
+
+            if referenced_turn.speaker == Speaker.CUSTOMER:
+                raise ValueError(
+                    "Verification events must reference an agent "
+                    "or system turn"
+                )
+
+            previous_index = event.turn_index
 
         return self
 
@@ -117,7 +177,6 @@ class Violation(StrictModel):
     evidence_quote: str = Field(min_length=1, max_length=2000)
 
     evidence_turn_indices: list[int] = Field(min_length=1)
-
 
 
 # ==========================================

@@ -15,23 +15,47 @@ def make_holdout_call(
     call_id,
     customer_text,
     agent_text,
-    customer_verified=None,
+    verification_status=None,
 ):
+    turns = [
+        TranscriptTurn(
+            speaker="customer",
+            text=customer_text,
+        ),
+        TranscriptTurn(
+            speaker="system",
+            text=(
+                f"Customer verification {verification_status}."
+                if verification_status is not None
+                else "No verification recorded."
+            ),
+        ),
+        TranscriptTurn(
+            speaker="agent",
+            text=agent_text,
+        ),
+    ]
+
+    verification_events = []
+
+    if verification_status is not None:
+        verification_events.append(
+            {
+                "turn_index": 1,
+                "status": verification_status,
+                "evidence": (
+                    "System-recorded customer identity verification "
+                    f"{verification_status}."
+                ),
+            }
+        )
+
     return CallTranscript(
         call_id=call_id,
         agent_id="HOLDOUT_AGENT",
         started_at=datetime.now(timezone.utc),
-        turns=[
-            TranscriptTurn(
-                speaker="customer",
-                text=customer_text,
-            ),
-            TranscriptTurn(
-                speaker="agent",
-                text=agent_text,
-            ),
-        ],
-        customer_verified=customer_verified,
+        turns=turns,
+        verification_events=verification_events,
     )
 
 
@@ -88,7 +112,7 @@ def test_holdout_p004_unverified_email_change(engine):
         "HOLD004",
         "Please change the email address on my account.",
         "I will change your email address immediately.",
-        customer_verified=False,
+        verification_status="failed",
     )
 
     result = engine.evaluate(call)

@@ -141,8 +141,7 @@ POLICY_DEFINITIONS = (
         ),
         detection_mode="contextual",
         context_note=(
-            "Check customer_verified and whether the agent "
-            "performed a protected account operation."
+            "Check ordered verification events and whether the agent performed a protected account operation."
         ),
     ),
 

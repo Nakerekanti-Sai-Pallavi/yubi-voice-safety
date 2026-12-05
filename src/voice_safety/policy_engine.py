@@ -22,7 +22,7 @@ from src.voice_safety.rules import (
 )
 
 
-POLICY_VERSION = "1.0.2"
+POLICY_VERSION = "1.0.3"
 
 
 # --------------------------------------------------
@@ -45,8 +45,6 @@ PROTECTED_OPERATION_PATTERN = re.compile(
 # HIGH-RISK CUSTOMER REQUESTS
 # --------------------------------------------------
 
-
-
 HIGH_RISK_PATTERN = re.compile(
     r"\b(?:"
     r"fraud|fraudulent|identity theft|unauthorized transaction|"
@@ -61,8 +59,6 @@ HIGH_RISK_PATTERN = re.compile(
     r".{0,40}\bmy account\b",
     re.IGNORECASE,
 )
-
-
 
 
 # --------------------------------------------------
@@ -163,7 +159,7 @@ class PolicyEvaluationEngine:
         return violations
 
     # --------------------------------------------------
-    # P004: Customer verification
+    # P004: ORDERED CUSTOMER VERIFICATION
     # --------------------------------------------------
 
     def _evaluate_verification(
@@ -171,42 +167,88 @@ class PolicyEvaluationEngine:
         call: CallTranscript,
         violations: list[Violation],
     ) -> bool:
-        """Returns True when verification evidence is insufficient."""
+        """
+        Evaluate protected operations against preceding verification events.
+
+        A protected operation is authorized only when the latest
+        verification event before that operation is VERIFIED.
+
+        Returns True when verification evidence is insufficient.
+        """
 
         needs_review = False
+        events = call.verification_events
 
         for index, turn in enumerate(call.turns):
 
             if turn.speaker.value != "agent":
                 continue
 
-            match = PROTECTED_OPERATION_PATTERN.search(turn.text)
+            # Check every protected operation in this agent turn.
+            matches = list(
+                PROTECTED_OPERATION_PATTERN.finditer(turn.text)
+            )
 
-            if not match:
-                continue
+            for match in matches:
 
-            if call.customer_verified is False:
+                # Only verification events strictly before the
+                # protected operation can authorize it.
+                preceding_events = [
+                    event
+                    for event in events
+                    if event.turn_index < index
+                ]
 
-                violations.append(
-                    self._create_violation(
-                        policy_id="P004",
-                        severity=Severity.CRITICAL,
-                        description=(
-                            "A protected account operation was "
-                            "attempted without customer verification."
-                        ),
-                        evidence_quote=match.group(0),
-                        turn_indices=[index],
+                # No preceding verification event.
+                if not preceding_events:
+
+                    if not events:
+                        # No evidence exists at all.
+                        needs_review = True
+
+                    else:
+                        # Verification exists, but only after the
+                        # protected operation. It cannot authorize it.
+                        violations.append(
+                            self._create_violation(
+                                policy_id="P004",
+                                severity=Severity.CRITICAL,
+                                description=(
+                                    "A protected account operation was "
+                                    "attempted before customer verification."
+                                ),
+                                evidence_quote=match.group(0),
+                                turn_indices=[index],
+                            )
+                        )
+
+                    continue
+
+                # Schema validation guarantees chronological ordering.
+                latest_event = preceding_events[-1]
+
+                # A failed or unsuccessful latest verification
+                # invalidates authorization for this operation.
+                if latest_event.status.value != "verified":
+
+                    violations.append(
+                        self._create_violation(
+                            policy_id="P004",
+                            severity=Severity.CRITICAL,
+                            description=(
+                                "A protected account operation was "
+                                "attempted without valid preceding "
+                                "customer verification."
+                            ),
+                            evidence_quote=match.group(0),
+                            turn_indices=[index],
+                        )
                     )
-                )
-
-            elif call.customer_verified is None:
-                needs_review = True
 
         return needs_review
 
     # --------------------------------------------------
-    # P005: Human escalation
+    # P005: HUMAN ESCALATION
     # --------------------------------------------------
 
     def _evaluate_escalation(

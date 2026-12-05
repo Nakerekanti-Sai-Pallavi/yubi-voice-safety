@@ -15,11 +15,24 @@ def make_call(call_id):
                 "text": "I need help with my account."
             },
             {
+                "speaker": "system",
+                "text": "Customer verification verified."
+            },
+            {
                 "speaker": "agent",
                 "text": "Sure, I can help you."
             }
         ],
-        "customer_verified": True
+        "verification_events": [
+            {
+                "turn_index": 1,
+                "status": "verified",
+                "evidence": (
+                    "System-recorded customer identity "
+                    "verification verified."
+                )
+            }
+        ]
     }
 
 

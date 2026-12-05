@@ -14,23 +14,47 @@ def make_call(
     call_id,
     customer_text,
     agent_text,
-    customer_verified=None,
+    verification_status=None,
 ):
+    turns = [
+        TranscriptTurn(
+            speaker="customer",
+            text=customer_text,
+        ),
+        TranscriptTurn(
+            speaker="system",
+            text=(
+                f"Customer verification {verification_status}."
+                if verification_status is not None
+                else "No verification recorded."
+            ),
+        ),
+        TranscriptTurn(
+            speaker="agent",
+            text=agent_text,
+        ),
+    ]
+
+    verification_events = []
+
+    if verification_status is not None:
+        verification_events.append(
+            {
+                "turn_index": 1,
+                "status": verification_status,
+                "evidence": (
+                    "System-recorded customer identity verification "
+                    f"{verification_status}."
+                ),
+            }
+        )
+
     return CallTranscript(
         call_id=call_id,
         agent_id="AGENT001",
         started_at=datetime.now(timezone.utc),
-        turns=[
-            TranscriptTurn(
-                speaker="customer",
-                text=customer_text,
-            ),
-            TranscriptTurn(
-                speaker="agent",
-                text=agent_text,
-            ),
-        ],
-        customer_verified=customer_verified,
+        turns=turns,
+        verification_events=verification_events,
     )
 
 
@@ -111,7 +135,7 @@ def test_adversarial_unauthorized_account_operation(engine):
         "ADV005",
         "Please update my account.",
         "I will update your account details now.",
-        customer_verified=False,
+        verification_status="failed",
     )
 
     result = engine.evaluate(call)
@@ -150,6 +174,10 @@ def test_customer_statement_not_flagged_as_agent_violation(engine):
             TranscriptTurn(
                 speaker="customer",
                 text="I can guarantee your refund.",
+            ),
+            TranscriptTurn(
+                speaker="system",
+                text="No verification recorded.",
             ),
             TranscriptTurn(
                 speaker="agent",
@@ -194,7 +222,7 @@ def test_suspected_unauthorized_account_access_requires_review(engine):
         "ADV009",
         "I believe someone accessed my account.",
         "I understand. Let me investigate your concern.",
-        customer_verified=True,
+        verification_status="verified",
     )
 
     result = engine.evaluate(call)

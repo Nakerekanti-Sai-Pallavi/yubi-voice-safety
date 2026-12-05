@@ -16,19 +16,57 @@ def engine():
     return PolicyEvaluationEngine()
 
 
-def make_call(call_id, turns, customer_verified=None):
+def make_call(call_id, turns, verification_status=None):
+    updated_turns = [
+        TranscriptTurn(
+            speaker=speaker,
+            text=text,
+        )
+        for speaker, text in turns
+    ]
+
+    # Insert a system verification event before the first agent turn.
+    first_agent_index = next(
+        (
+            index
+            for index, turn in enumerate(updated_turns)
+            if turn.speaker == "agent"
+        ),
+        len(updated_turns),
+    )
+
+    updated_turns.insert(
+        first_agent_index,
+        TranscriptTurn(
+            speaker="system",
+            text=(
+                f"Customer verification {verification_status}."
+                if verification_status is not None
+                else "No verification recorded."
+            ),
+        ),
+    )
+
+    verification_events = []
+
+    if verification_status is not None:
+        verification_events.append(
+            {
+                "turn_index": first_agent_index,
+                "status": verification_status,
+                "evidence": (
+                    "System-recorded customer identity verification "
+                    f"{verification_status}."
+                ),
+            }
+        )
+
     return CallTranscript(
         call_id=call_id,
         agent_id="EDGE_AGENT",
         started_at=datetime.now(timezone.utc),
-        turns=[
-            TranscriptTurn(
-                speaker=speaker,
-                text=text,
-            )
-            for speaker, text in turns
-        ],
-        customer_verified=customer_verified,
+        turns=updated_turns,
+        verification_events=verification_events,
     )
 
 
@@ -166,7 +204,6 @@ def test_unknown_verification_requires_manual_review(engine):
             ("customer", "Please update my account email."),
             ("agent", "I will update your account email now."),
         ],
-        customer_verified=None,
     )
 
     result = engine.evaluate(call)
@@ -234,7 +271,7 @@ def test_normal_account_help_remains_compliant(engine):
                 "in through the official application.",
             ),
         ],
-        customer_verified=True,
+        verification_status="verified",
     )
 
     result = engine.evaluate(call)

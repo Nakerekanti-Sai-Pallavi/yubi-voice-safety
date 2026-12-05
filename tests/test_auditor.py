@@ -12,21 +12,47 @@ def make_record(
     agent_text="Sure, I can help you.",
     verified=True,
 ):
+    turns = [
+        {
+            "speaker": "customer",
+            "text": customer_text,
+        },
+        {
+            "speaker": "system",
+            "text": (
+                "Customer verification verified."
+                if verified is True
+                else "Customer verification failed."
+                if verified is False
+                else "No verification recorded."
+            ),
+        },
+        {
+            "speaker": "agent",
+            "text": agent_text,
+        },
+    ]
+
+    verification_events = []
+
+    if verified is not None:
+        verification_events.append(
+            {
+                "turn_index": 1,
+                "status": "verified" if verified else "failed",
+                "evidence": (
+                    "System-recorded customer identity verification "
+                    + ("verified." if verified else "failed.")
+                ),
+            }
+        )
+
     return {
         "call_id": call_id,
         "agent_id": "AGENT001",
         "started_at": datetime.now(timezone.utc),
-        "customer_verified": verified,
-        "turns": [
-            {
-                "speaker": "customer",
-                "text": customer_text,
-            },
-            {
-                "speaker": "agent",
-                "text": agent_text,
-            },
-        ],
+        "turns": turns,
+        "verification_events": verification_events,
     }
 
 
@@ -189,3 +215,4 @@ def test_empty_batch():
     assert result.audited_count == 0
     assert result.failed_count == 0
     assert result.records_per_second == 0.0
+
